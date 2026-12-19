@@ -479,7 +479,9 @@ function speak(text, rateOverride) { return speakParts([{ text, lang: 'en', rate
 function speakParts(items, shown) {
   return new Promise((resolve) => {
     const all = items.map((x) => x.text).join(' ');
-    S.lastSaid = all; S.lastParts = items; $('#say').textContent = shown || all;
+    /* à l'écran, les prénoms sont toujours écrits correctement (la voix, elle, lit une graphie phonétique) */
+    const fixNames = (t) => t.replace(/Sèlmène/g, 'Selman').replace(/Gêne-d'elle/g, 'Jandal').replace(/Jènedèle/g, 'Jandal');
+    S.lastSaid = all; S.lastParts = items; $('#say').textContent = fixNames(shown || items.map((x) => x.show || x.text).join(' '));
     const parts = [];
     items.forEach((it) => (it.text.match(/[^.!?]+[.!?]*/g) || [it.text]).map((p) => p.trim()).filter(Boolean).forEach((p) => parts.push({ p, lang: it.lang || 'en', rate: it.rate })));
     const base = $('#slow').checked ? 0.8 : 0.96;

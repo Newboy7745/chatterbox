@@ -6,7 +6,7 @@
 (function () {
   const KIDS = {
     selman: { name: 'Selman', say: 'Sèlmène', birth: '2017-01-31', level: 2 },
-    jandal: { name: 'Jandal', say: 'Jènedèle', birth: '2019-12-31', level: 1 },
+    jandal: { name: 'Jandal', say: 'Gêne-d\'elle', birth: '2019-12-31', level: 1 },
   };
   const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
   const NUM_FR = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze'];
@@ -131,7 +131,7 @@
     $('#scenPill').textContent = theme.pic + ' ' + theme.title;
     setupRec();
     Mascot.pose = null; Mascot.set(theme.bday ? 'cheer' : 'wave'); if (theme.bday) confetti(); await wait(500);
-    if (theme.bday) await speakParts([{ text: 'Happy birthday, ' + k.name + '!', lang: 'en', rate: 0.85 }, { text: 'Joyeux anniversaire ' + k.say + ' ! Tu as ' + ageOn(k) + ' ans aujourd\'hui. On apprend les mots de la fête ?', lang: 'fr' }]);
+    if (theme.bday) await speakParts([{ text: 'Happy birthday,', lang: 'en', rate: 0.85 }, { text: k.say + ' !', lang: 'fr', show: k.name + '!' }, { text: 'Joyeux anniversaire ' + k.say + ' ! Tu as ' + ageOn(k) + ' ans aujourd\'hui. On apprend les mots de la fête ?', lang: 'fr' }]);
     else await speakParts([{ text: 'Coucou ' + k.say + ' ! Aujourd\'hui, on apprend ' + theme.fr + '. Écoute bien, puis répète après moi.', lang: 'fr' }]);
     await showItem();
   }
@@ -231,7 +231,7 @@
     K.items.forEach((it) => { const e = document.createElement('span'); e.className = 'badge'; e.textContent = it.pic + ' ' + it.en; words.appendChild(e); });
     $('#sFaults').appendChild(words);
     $('#summary').hidden = false; confetti();
-    S.running = true; await speakParts([{ text: K.theme.bday ? 'Happy birthday, ' + K.k.name + '!' : 'Well done, ' + K.k.name + '!', lang: 'en', rate: 0.85 }]); S.running = false;
+    S.running = true; await speakParts([{ text: K.theme.bday ? 'Happy birthday,' : 'Well done,', lang: 'en', rate: 0.85 }, { text: K.k.say + ' !', lang: 'fr', show: K.k.name + '!' }]); S.running = false;
   }
   /* remet les libellés adultes du bilan */
   function resetSummaryLabels() { $('#sAns').parentElement.lastChild.textContent = 'réponses'; $('#sFix').parentElement.lastChild.textContent = 'fautes corrigées'; }
