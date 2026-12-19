@@ -51,6 +51,20 @@ button{cursor:pointer;border:0;background:none}
 .install{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--ink);color:#fff;border-radius:18px;padding:13px 16px;font-weight:700;font-size:1rem;box-shadow:0 5px 0 #0c1526}
 .install svg{width:22px;fill:#fff}
 .howto svg{width:100%;max-width:320px;justify-self:center}
+.bday{display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,#ffd84d,#ff8a5c);border-radius:22px;padding:8px 14px;color:var(--ink);font-weight:700;font-size:1.02rem;text-align:left;box-shadow:0 5px 0 rgba(0,0,0,.14)}
+.bday img{height:84px}
+.card .pic{position:absolute;right:10px;bottom:6px;font-size:3.6rem;line-height:1}
+.kidcard{flex:none;background:#fff;border-radius:26px;padding:12px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 16px;box-shadow:0 5px 0 rgba(30,60,110,.12)}
+.kidcard .pic{font-size:4.6rem;line-height:1;grid-row:1/3}
+.kidcard .en{font-size:2rem;font-weight:700;color:var(--coral);line-height:1.1;overflow-wrap:anywhere}
+.kidcard .fr{font-size:1.05rem;color:var(--muted)}
+.choices{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.choices button{background:#fff;border-radius:22px;padding:10px 4px;font-size:3.4rem;line-height:1.1;box-shadow:0 5px 0 rgba(30,60,110,.14);transition:transform .12s}
+.choices button:active{transform:translateY(3px)}
+.choices button.good{background:#c9f5df}
+.choices button.bad{background:#ffd6d6;animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.nextbtn{justify-self:center;background:#fff;border-radius:999px;padding:8px 18px;font-weight:700;box-shadow:0 3px 0 rgba(30,60,110,.12);flex:none;align-self:center}
 .keyband{background:#fff3c4;border-radius:18px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:.88rem;line-height:1.3;box-shadow:0 3px 0 rgba(150,110,0,.15)}
 .keyband button{background:var(--ink);color:#fff;border-radius:12px;padding:8px 12px;font-weight:700;font-size:.85rem;white-space:nowrap}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -159,12 +173,13 @@ body.in-stage .wrap{height:100%;min-height:0}
       </div>
     </header>
     <div class="profiles" role="group" aria-label="Profil">
-      <button class="chip" aria-pressed="true">Khalid</button>
-      <button class="chip" disabled>Selman · bientôt</button>
-      <button class="chip" disabled>Jandal · bientôt</button>
+      <button class="chip" data-p="khalid" aria-pressed="true">Khalid</button>
+      <button class="chip" data-p="selman" aria-pressed="false">Selman</button>
+      <button class="chip" data-p="jandal" aria-pressed="false">Jandal</button>
     </div>
+    <button class="bday" id="bday" hidden><img src="img/cheer.webp" alt=""><span id="bdayText"></span></button>
     <section class="hero">
-      <img src="img/present.webp" alt="Ta mascotte">
+      <img src="img/present.webp" alt="Ta mascotte" id="heroImg">
       <div class="bub"><span id="hello">Hello Khalid!</span><small id="helloSub">On parle anglais quelques minutes ?</small></div>
     </section>
     <button class="install" id="installBtn" hidden>
@@ -176,11 +191,15 @@ body.in-stage .wrap{height:100%;min-height:0}
       <button id="keyBtn">Ajouter</button>
     </div>
     <section class="cards" id="cards"></section>
-    <section class="panel">
+    <section class="panel" id="kidWords" hidden>
+      <h2>Mes mots en anglais</h2>
+      <div class="badges" id="kidWordList"></div>
+    </section>
+    <section class="panel" id="badgePanel">
       <h2>Mes badges</h2>
       <div class="badges" id="badges"></div>
     </section>
-    <section class="panel">
+    <section class="panel" id="faultPanel">
       <h2>Mes fautes fréquentes</h2>
       <div id="faults"></div>
     </section>
@@ -197,6 +216,8 @@ body.in-stage .wrap{height:100%;min-height:0}
   </header>
   <button class="warn" id="warn" hidden></button>
   <div class="say" id="say" aria-live="polite"></div>
+  <div class="kidcard" id="kidcard" hidden><span class="pic" id="kPic"></span><span class="en" id="kEn"></span><span class="fr" id="kFr"></span></div>
+  <div class="choices" id="choices" hidden></div>
   <div class="fix" id="fix" hidden>
     <img src="img/oops.webp" alt="">
     <span class="w" id="fixW"></span>
@@ -208,6 +229,7 @@ body.in-stage .wrap{height:100%;min-height:0}
     <div class="mascot" id="mascot"></div>
   </div>
   <div class="you" id="you"></div>
+  <button class="nextbtn" id="kNext" hidden>Mot suivant ➜</button>
   <div class="controls">
     <span class="state" id="state">Appuie sur le micro</span>
     <button class="side" id="kbdBtn" aria-label="Écrire" style="justify-self:end"><svg viewBox="0 0 24 24"><path d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm-9 3h2v2h-2Zm0 3h2v2h-2ZM8 8h2v2H8Zm0 3h2v2H8Zm-1 2H5v-2h2Zm0-3H5V8h2Zm9 7H8v-2h8Zm0-4h-2v-2h2Zm0-3h-2V8h2Zm3 3h-2v-2h2Zm0-3h-2V8h2Z"/></svg></button>
@@ -284,6 +306,7 @@ body.in-stage .wrap{height:100%;min-height:0}
 
 <script src="engine.js"></script>
 <script src="ai.js"></script>
+<script src="kids.js" defer></script>
 <script>
 'use strict';
 const $ = (s) => document.querySelector(s);
@@ -429,13 +452,15 @@ const Lip = {
 };
 
 /* ---------------- Voix ---------------- */
-let voice = null;
+let voice = null, voiceFr = null;
 function pickVoice() {
   const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
   const en = vs.filter((v) => /^en[-_](GB|US|AU|IE)/i.test(v.lang));
   const male = /(male|daniel|arthur|george|guy|ryan|thomas|oliver|james|uk english male)/i;
   const gb = en.filter((v) => /^en[-_]GB/i.test(v.lang));
   voice = gb.find((v) => male.test(v.name) && !/female/i.test(v.name)) || gb[0] || en.find((v) => male.test(v.name) && !/female/i.test(v.name)) || en[0] || null;
+  const fr = vs.filter((v) => /^fr[-_]FR/i.test(v.lang));
+  voiceFr = fr.find((v) => /(male|thomas|paul|henri|nicolas|mathieu)/i.test(v.name) && !/female/i.test(v.name)) || fr[0] || vs.find((v) => /^fr/i.test(v.lang)) || null;
 }
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
@@ -449,24 +474,30 @@ function gestureFor(sentence, idx, base) {
   const choices = ['palms', 'palms', 'open', 'side'].filter((g) => g !== lastGesture);
   return (lastGesture = choices[Math.floor(Math.random() * choices.length)]);
 }
-function speak(text, rateOverride) {
+function speak(text, rateOverride) { return speakParts([{ text, lang: 'en', rate: rateOverride }]); }
+/* items : [{ text, lang: 'en' | 'fr', rate }] — la bouche suit les deux langues */
+function speakParts(items, shown) {
   return new Promise((resolve) => {
-    S.lastSaid = text; $('#say').textContent = text;
-    const parts = (text.match(/[^.!?]+[.!?]*/g) || [text]).map((p) => p.trim()).filter(Boolean);
-    const rate = rateOverride || ($('#slow').checked ? 0.8 : 0.96);
+    const all = items.map((x) => x.text).join(' ');
+    S.lastSaid = all; S.lastParts = items; $('#say').textContent = shown || all;
+    const parts = [];
+    items.forEach((it) => (it.text.match(/[^.!?]+[.!?]*/g) || [it.text]).map((p) => p.trim()).filter(Boolean).forEach((p) => parts.push({ p, lang: it.lang || 'en', rate: it.rate })));
+    const base = $('#slow').checked ? 0.8 : 0.96;
     S.speaking = true; setMode('speaking'); pauseRec();
     let i = 0, done = false, wd = null;
-    const gesture = gestureFor(parts[0] || '', 0);
+    const gesture = gestureFor(parts[0] ? parts[0].p : '', 0);
     const finish = () => { if (done) return; done = true; clearTimeout(wd); Lip.stop(); S.speaking = false; S.cancel = null; resolve(); };
     S.cancel = () => { try { speechSynthesis.cancel(); } catch (e) {} finish(); };
     const next = () => {
       clearTimeout(wd); Lip.stop();
       if (done) return;
       if (!window.speechSynthesis || i >= parts.length || !S.running) { finish(); return; }
-      const p = parts[i++];
+      const { p, lang, rate: r0 } = parts[i++];
+      const rate = r0 || (lang === 'fr' ? 1 : base);
       Mascot.set('talk', gestureFor(p, i - 1, gesture));
       const u = new SpeechSynthesisUtterance(p);
-      u.lang = 'en-GB'; if (voice) u.voice = voice; u.rate = rate;
+      if (lang === 'fr') { u.lang = 'fr-FR'; if (voiceFr) u.voice = voiceFr; } else { u.lang = 'en-GB'; if (voice) u.voice = voice; }
+      u.rate = rate;
       let started = false;
       const go = () => { if (started || done) return; started = true; Lip.start(p, rate); };
       const late = setTimeout(go, 1100);              /* certaines voix ne signalent pas leur départ */
@@ -580,6 +611,7 @@ async function drillTurn(text) {
 
 async function handle(text) {
   $('#you').textContent = '« ' + text + ' »';
+  if (S.kid) { await Kids.onSpeech(text); return; }
   const cmd = E.command(text);
   if (cmd === 'repeat') { await speak(S.lastSaid); return; }
   if (cmd === 'slower') { $('#slow').checked = true; savePref('slow'); await speak(S.lastSaid, 0.75); return; }
@@ -635,6 +667,7 @@ async function handle(text) {
 }
 
 async function start(key) {
+  S.kid = null; $('#kidcard').hidden = true; $('#choices').hidden = true; $('#kNext').hidden = true; $('#kbdBtn').style.visibility = '';
   S.scen = SCENS[key]; S.key = key; S.running = true; S.paused = false; S.busy = false; S.expect = null;
   S.done = 0; S.earned = 0; S.fixedNow = 0; S.answersNow = 0; S.faultsNow = []; S.step = 0; S.free = false; S.used = [];
   S.cur = S.scen.fallback ? E.SCENARIOS[S.scen.fallback].steps[0] : null;
@@ -685,11 +718,14 @@ async function finish() {
   try { speechSynthesis.cancel(); } catch (e) {}
 }
 function backHome() {
+  S.kid = null; $('#kidcard').hidden = true; $('#choices').hidden = true; $('#kNext').hidden = true;
   $('#summary').hidden = true; document.body.classList.remove('in-stage'); $('#stage').hidden = true; $('#home').hidden = false; renderHome();
 }
 
 /* ---------------- Accueil ---------------- */
 function renderHome() {
+  if (window.Kids && Kids.home()) return;   /* profil enfant : accueil spécial */
+  ['#badgePanel', '#faultPanel'].forEach((s) => ($(s).hidden = false)); $('#kidWords').hidden = true; $('#heroImg').src = 'img/present.webp';
   const st = stats();
   $('#stars').textContent = st.stars; $('#streak').textContent = streakOf(st.days);
   $('#keyband').hidden = !!(LS('speakup.key') || '').trim();
@@ -751,7 +787,7 @@ $('#mic').onclick = () => {
   if (S.live) { clearTimeout(S.timer); endTurn(); return; }
   S.paused = true; S.want = false; if (rec) { try { rec.stop(); } catch (e) {} } setMode('paused');
 };
-$('#endBtn').onclick = () => finish();
+$('#endBtn').onclick = () => (S.kid ? Kids.finish() : finish());
 $('#warn').onclick = () => { openSettings(); };
 $('#kbdBtn').onclick = () => { $('#typebar').hidden = !$('#typebar').hidden; if (!$('#typebar').hidden) $('#typed').focus(); };
 $('#typebar').onsubmit = (e) => { e.preventDefault(); const v = $('#typed').value.trim(); if (!v || !S.running || S.busy) return; $('#typed').value = ''; if (S.speaking) S.cancel && S.cancel(); S.live = v; clearTimeout(S.timer); endTurn(); };
@@ -770,7 +806,9 @@ $('#installBtn').onclick = async () => {
 };
 $('#closeInstall').onclick = () => { $('#install').hidden = true; };
 
-Mascot.init(); renderHome();
+Mascot.init();
+document.querySelectorAll('.chip[data-p]').forEach((c) => { c.onclick = () => { LS('chatterbox.profile', c.dataset.p); renderHome(); }; });
+document.addEventListener('DOMContentLoaded', () => renderHome());
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
