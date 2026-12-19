@@ -1,4 +1,4 @@
-const V = 'chatterbox-v10';
+const V = 'chatterbox-v11';
 const FILES = ['./', './index.html', './engine.js', './ai.js', './kids.js', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './fonts/poppins-medium.woff2', './fonts/poppins-bold.woff2',
   ...['present','wave','sit','think','oops','thumbs','cheer','cool','love','ear','clap',...['palms','tip','open','side'].flatMap((g) => [0,1,2,3].map((k) => g + k))].map((n) => './img/' + n + '.webp')];
