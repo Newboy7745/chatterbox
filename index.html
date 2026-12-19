@@ -79,6 +79,8 @@ body.in-stage{overflow:hidden}
 body.in-stage .wrap{height:100%;min-height:0}
 #stage{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0}
 .say{position:relative;background:#fff;border-radius:22px;padding:12px 16px;font-weight:700;font-size:1.02rem;line-height:1.38;box-shadow:0 4px 0 rgba(30,60,110,.12);max-height:24vh;overflow-y:auto;flex:none}
+.warn{flex:none;background:#fff3c4;border-radius:16px;padding:8px 12px;font-size:.85rem;line-height:1.3;text-align:left;box-shadow:0 3px 0 rgba(150,110,0,.15)}
+.brain{font-size:.8rem}
 .fix{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px;background:#fff;border-radius:22px;padding:10px 14px 10px 8px;box-shadow:0 4px 0 rgba(30,60,110,.12);flex:none}
 .fix img{grid-row:1/4;width:72px;align-self:end}
 .fix .r{font-size:1.05rem}
@@ -86,7 +88,7 @@ body.in-stage .wrap{height:100%;min-height:0}
 .rep{background:#ffe9a8;border-radius:16px;padding:9px 14px;font-weight:700;font-size:.95rem;flex:none}
 .area{flex:1;min-height:120px;position:relative;display:flex;justify-content:center;align-items:flex-end}
 .mascot{position:relative;height:100%;aspect-ratio:340/585;max-width:100%}
-.mascot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;opacity:0;pointer-events:none}
+.mascot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;opacity:0;pointer-events:none;will-change:opacity}
 .mascot img.on{opacity:1}
 .mascot.pop{animation:pop .35s ease-out}
 .mascot.talking{animation:bob 1.1s ease-in-out infinite;transform-origin:50% 100%}
@@ -189,9 +191,11 @@ body.in-stage .wrap{height:100%;min-height:0}
 <section id="stage" hidden>
   <header class="top">
     <span class="pill" id="scenPill"></span>
-    <div class="dots" id="dots" aria-label="Progression"></div>
+    <div class="dots" id="dots" aria-label="Progression" hidden></div>
+    <span class="pill brain" id="brain"></span>
     <span class="pill">⭐ <span id="stars2">0</span></span>
   </header>
+  <button class="warn" id="warn" hidden></button>
   <div class="say" id="say" aria-live="polite"></div>
   <div class="fix" id="fix" hidden>
     <img src="img/oops.webp" alt="">
@@ -367,6 +371,7 @@ const Mascot = {
     const add = (src) => { const i = new Image(); i.src = src; i.alt = ''; i.decoding = 'async'; this.el.appendChild(i); return i; };
     for (const p of POSES) this.imgs[p] = add('img/' + p + '.webp');
     for (const g of SETS) this.talk[g] = [0, 1, 2, 3].map((k) => add('img/' + g + k + '.webp'));
+    this.el.querySelectorAll('img').forEach((i) => { if (i.decode) i.decode().catch(() => {}); });
   },
   clear() { this.el.querySelectorAll('img.on').forEach((i) => i.classList.remove('on')); },
   set(p, gesture) {
@@ -377,38 +382,50 @@ const Mascot = {
     else (this.imgs[p] || this.imgs.present).classList.add('on');
     this.el.classList.remove('pop', 'talking', 'idle'); void this.el.offsetWidth;
     this.el.classList.add(p === 'talk' ? 'talking' : 'idle');
-    if (this.pose !== null) this.el.classList.add('pop');
+    if (this.pose !== null && !(p === 'talk' && this.pose.startsWith('talk:'))) this.el.classList.add('pop');
     this.pose = key;
   },
   mouth(l) {
-    if (!this.pose || !this.pose.startsWith('talk:') || l === this.lvl) return;
+    if (!this.pose || !this.pose.startsWith('talk:')) return;
+    if (l === 3 && this.set_ !== 'palms') l = 1;
+    if (l === this.lvl) return;
     const f = this.talk[this.set_]; f[this.lvl].classList.remove('on'); f[l].classList.add('on'); this.lvl = l;
   },
 };
 
-/* ---------------- Synchronisation des lèvres ---------------- */
+/* ---------------- Synchronisation des lèvres ----------------
+   La bouche suit les syllabes : chaque groupe de voyelles ouvre la bouche (« ah », « eh » ou « oh »),
+   puis elle se referme à moitié ; pauses fermées entre les mots et aux virgules/points.
+   L'animation démarre quand la voix démarre réellement (onstart) et se recale sur chaque mot
+   quand le navigateur signale les mots prononcés (onboundary). */
 const Lip = {
-  raf: 0, text: '', base: 0, t0: 0, cps: 14, lvl: 0, last: 0,
-  level(ch) {
-    if (!ch) return null;
-    if (/[aàâä]/.test(ch)) return 2;
-    if (/[oôuùûw]/.test(ch)) return 3;
-    if (/[eéèêëiîïy]/.test(ch)) return 1;
-    if (/[mbp]/.test(ch)) return 0;
-    if (/[\s.,!?;:'"()\-]/.test(ch)) return 0;
-    return 1;
+  timers: [], words: [], rate: 1,
+  syl(word) {
+    const w = word.toLowerCase().replace(/[^a-zàâäéèêëîïôöùûüœ']/g, '');
+    if (!w) return [];
+    let groups = w.match(/[aeiouyàâäéèêëîïôöùûüœ]+/g) || ['e'];
+    if (groups.length > 1 && /[^aeiouy]e$/.test(w)) groups = groups.slice(0, -1); /* « make », « like » : e muet */
+    return groups.map((v) => (/^[aàâä]/.test(v) ? 2 : /^[oôöuùûüw]/.test(v) ? 3 : 1));
   },
-  start(text, rate) { this.stop(); this.text = text.toLowerCase(); this.base = 0; this.t0 = performance.now(); this.cps = 14.5 * rate; this.last = 0; this.loop(); },
-  sync(i) { this.base = i; this.t0 = performance.now(); },
-  loop() {
-    const now = performance.now();
-    const p = this.base + ((now - this.t0) / 1000) * this.cps;
-    let l = this.level(this.text[Math.floor(p)]);
-    if (l === null) l = [1, 2, 1, 3, 2, 0][Math.floor(now / 95) % 6];
-    if (now - this.last > 65 && l !== this.lvl) { this.lvl = l; this.last = now; Mascot.mouth(l); }
-    this.raf = requestAnimationFrame(() => this.loop());
+  start(text, rate) { this.stop(false); this.rate = rate; this.words = [...text.matchAll(/\S+/g)].map((m) => ({ w: m[0], i: m.index })); this.playFrom(0); },
+  playFrom(wi) {
+    this.timers.forEach(clearTimeout); this.timers = [];
+    const at = (t, l) => this.timers.push(setTimeout(() => Mascot.mouth(l), t));
+    const syl = 185 / this.rate; let t = 0;
+    for (let k = wi; k < this.words.length; k++) {
+      const w = this.words[k].w;
+      for (const v of this.syl(w)) { at(t, v); at(t + syl * 0.6, v === 1 ? 0 : 1); t += syl; }
+      if (/[,;:]$/.test(w)) { at(t, 0); t += 230 / this.rate; }
+      else if (/[.!?]$/.test(w)) { at(t, 0); t += 320 / this.rate; }
+      else { at(t, 0); t += 40 / this.rate; }
+    }
+    at(t, 0);
   },
-  stop() { cancelAnimationFrame(this.raf); this.raf = 0; this.lvl = 0; Mascot.mouth(0); },
+  sync(charIndex) {
+    let k = 0; for (let j = 0; j < this.words.length; j++) if (this.words[j].i <= charIndex) k = j;
+    this.playFrom(k);
+  },
+  stop(close = true) { this.timers.forEach(clearTimeout); this.timers = []; if (close) Mascot.mouth(0); },
 };
 
 /* ---------------- Voix ---------------- */
@@ -423,13 +440,13 @@ function pickVoice() {
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
 let lastGesture = 'palms';
-function gestureFor(sentence, idx) {
+function gestureFor(sentence, idx, base) {
   const t = sentence.toLowerCase();
-  if (/^(small tip|tip|careful|attention)/.test(t)) return (lastGesture = 'tip');
-  if (/(repeat after me|say:|listen again)/.test(t)) return (lastGesture = 'side');
-  if (/^(hello|hi|welcome|good morning|good afternoon|good evening|great|wonderful|perfect|well done|that's it|exactly|very good)/.test(t)) return (lastGesture = 'open');
-  if (idx === 0 && /\?$/.test(t)) return (lastGesture = 'palms');
-  const choices = SETS.filter((g) => g !== lastGesture && g !== 'tip');
+  if (/^(small tip|tip|careful)/.test(t)) return 'tip';
+  if (/(repeat after me|say:|listen again|listen carefully|listen to these)/.test(t)) return 'side';
+  if (base) return base;
+  if (/^(hello|hi |hi!|welcome|good morning|good afternoon|good evening|great|wonderful|perfect|well done|that's it|exactly|very good|brilliant)/.test(t)) return (lastGesture = 'open');
+  const choices = ['palms', 'palms', 'open', 'side'].filter((g) => g !== lastGesture);
   return (lastGesture = choices[Math.floor(Math.random() * choices.length)]);
 }
 function speak(text, rateOverride) {
@@ -439,6 +456,7 @@ function speak(text, rateOverride) {
     const rate = rateOverride || ($('#slow').checked ? 0.8 : 0.96);
     S.speaking = true; setMode('speaking'); pauseRec();
     let i = 0, done = false, wd = null;
+    const gesture = gestureFor(parts[0] || '', 0);
     const finish = () => { if (done) return; done = true; clearTimeout(wd); Lip.stop(); S.speaking = false; S.cancel = null; resolve(); };
     S.cancel = () => { try { speechSynthesis.cancel(); } catch (e) {} finish(); };
     const next = () => {
@@ -446,14 +464,16 @@ function speak(text, rateOverride) {
       if (done) return;
       if (!window.speechSynthesis || i >= parts.length || !S.running) { finish(); return; }
       const p = parts[i++];
-      Mascot.set('talk', gestureFor(p, i - 1));
+      Mascot.set('talk', gestureFor(p, i - 1, gesture));
       const u = new SpeechSynthesisUtterance(p);
       u.lang = 'en-GB'; if (voice) u.voice = voice; u.rate = rate;
-      u.onstart = () => Lip.start(p, rate);
-      u.onboundary = (e) => { if (typeof e.charIndex === 'number') Lip.sync(e.charIndex); };
-      u.onend = () => setTimeout(next, 120); u.onerror = next;
-      wd = setTimeout(next, 3000 + p.length * 110);
-      Lip.start(p, rate); /* démarre tout de suite ; onstart recale si la voix tarde */
+      let started = false;
+      const go = () => { if (started || done) return; started = true; Lip.start(p, rate); };
+      const late = setTimeout(go, 1100);              /* certaines voix ne signalent pas leur départ */
+      u.onstart = () => { clearTimeout(late); go(); };
+      u.onboundary = (e) => { if (!started) { clearTimeout(late); go(); } if (e.name !== 'sentence' && typeof e.charIndex === 'number') Lip.sync(e.charIndex); };
+      u.onend = () => { clearTimeout(late); Lip.stop(); setTimeout(next, 120); }; u.onerror = () => { clearTimeout(late); next(); };
+      wd = setTimeout(next, 4000 + p.length * 120);
       try { speechSynthesis.speak(u); } catch (e) { next(); }
     };
     try { speechSynthesis.cancel(); } catch (e) {}
@@ -506,7 +526,9 @@ function progress() {
   S.done++; renderDots();
   if (S.done === GOAL) { confetti(); Mascot.set('cheer'); }
 }
-function renderDots() { const d = $('#dots'); d.textContent = ''; for (let i = 0; i < GOAL; i++) { const e = document.createElement('i'); if (i < S.done) e.className = 'done'; d.appendChild(e); } }
+function renderDots() { if (S.scen) $('#scenPill').textContent = S.scen.icon + ' ' + (S.scen.drill ? 'Accent' : S.scen.title) + ' · ' + Math.min(S.done, GOAL) + '/' + GOAL; const d = $('#dots'); d.textContent = ''; for (let i = 0; i < GOAL; i++) { const e = document.createElement('i'); if (i < S.done) e.className = 'done'; d.appendChild(e); } }
+function setBrain() { $('#brain').textContent = S.useAI ? '🧠 IA' : '⚠️ simple'; }
+function showWarn(t) { const w = $('#warn'); if (!t) { w.hidden = true; return; } w.textContent = t; w.hidden = false; }
 function showFix(c) {
   $('#fixW').textContent = c.wrong || ''; $('#fixR').textContent = c.right; $('#fixT').textContent = c.tip || '';
   $('#fix').hidden = false; $('#rep').hidden = false; $('#rep').textContent = '🔁 Répète : « ' + c.repeat + ' »';
@@ -583,12 +605,14 @@ async function handle(text) {
   let r;
   if (S.useAI) {
     S.history.push({ role: 'user', text });
-    try { r = await AI.turn(S.scen, S.history); S.history.push({ role: 'model', text: JSON.stringify(r) }); }
+    try { r = await AI.turn(S.scen, S.history); S.history.push({ role: 'model', text: JSON.stringify(r) }); showWarn(''); }
     catch (e) {
       S.history.pop();
-      S.useAI = false;
-      const why = e && e.code === 'badkey' ? 'Ta clé Gemini ne marche pas : vérifie-la dans les réglages.' : e && e.code === 429 ? 'Limite gratuite du jour atteinte.' : 'Pas de connexion avec Gemini.';
-      $('#you').textContent = why + ' Je continue en mode simple.';
+      if (e && e.code === 'badkey') S.useAI = false;
+      const why = e && e.code === 'badkey' ? 'Ta clé Gemini est refusée par Google : vérifie-la dans les réglages (appuie ici).'
+        : e && e.code === 429 ? 'Gemini a atteint sa limite gratuite pour le moment : cette réponse est en mode simple.'
+        : 'Gemini ne répond pas (connexion ?) : cette réponse est en mode simple.';
+      showWarn(why); setBrain();
       r = scriptedTurn(text);
     }
   } else r = scriptedTurn(text);
@@ -618,6 +642,7 @@ async function start(key) {
   if (S.scen.drill) {
     S.drill = DRILL.slice().sort(() => Math.random() - 0.5).slice(0, GOAL); S.di = 0;
     const st0 = stats(); if (!st0.days.includes(today())) st0.days.push(today()); saveStats(st0);
+    $('#brain').textContent = '👂 accent'; showWarn('');
     $('#scenPill').textContent = S.scen.icon + ' Accent'; $('#stars2').textContent = st0.stars; $('#you').textContent = ''; hideFix(); renderDots();
     document.body.classList.add('in-stage'); $('#home').hidden = true; $('#stage').hidden = false;
     setupRec(); if (!SR) $('#typebar').hidden = false;
@@ -629,6 +654,7 @@ async function start(key) {
   S.history = [{ role: 'model', text: JSON.stringify({ reply: open, correction: null, mood: 'happy', end: false }) }];
   const st = stats(); if (!st.days.includes(today())) st.days.push(today()); st.days = st.days.slice(-400); saveStats(st);
   $('#scenPill').textContent = S.scen.icon + ' ' + S.scen.title; $('#stars2').textContent = st.stars;
+  setBrain(); showWarn(S.useAI ? '' : 'Sans clé Gemini, je suis des questions préparées et je ne comprends pas vraiment ce que tu dis. Appuie ici pour ajouter ta clé gratuite.');
   $('#you').textContent = ''; hideFix(); renderDots();
   document.body.classList.add('in-stage'); $('#home').hidden = true; $('#stage').hidden = false;
   setupRec(); if (!SR) { $('#typebar').hidden = false; }
@@ -726,6 +752,7 @@ $('#mic').onclick = () => {
   S.paused = true; S.want = false; if (rec) { try { rec.stop(); } catch (e) {} } setMode('paused');
 };
 $('#endBtn').onclick = () => finish();
+$('#warn').onclick = () => { openSettings(); };
 $('#kbdBtn').onclick = () => { $('#typebar').hidden = !$('#typebar').hidden; if (!$('#typebar').hidden) $('#typed').focus(); };
 $('#typebar').onsubmit = (e) => { e.preventDefault(); const v = $('#typed').value.trim(); if (!v || !S.running || S.busy) return; $('#typed').value = ''; if (S.speaking) S.cancel && S.cancel(); S.live = v; clearTimeout(S.timer); endTurn(); };
 $('#again').onclick = () => { $('#summary').hidden = true; start(S.key); };

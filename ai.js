@@ -1,7 +1,7 @@
 /* Cerveau de la conversation : Google Gemini (clé gratuite saisie par l'utilisateur, gardée sur son appareil) */
 (function (root) {
   'use strict';
-  const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
+  const MODELS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } };
 
   const LEARNER = 'The learner is Khalid, a French native speaker (around B1 level). He understands spoken English well, travels a lot and makes himself understood, but makes many grammar mistakes when speaking (tenses, third person -s, prepositions, French false friends). He works as a trainer, coach and consultant (youth holiday centres and sales training) and has two children.';
@@ -38,7 +38,9 @@
       o.correction = c && c.right && c.repeat ? { wrong: String(c.wrong || ''), right: String(c.right), repeat: String(c.repeat), tip: String(c.tip_fr || '') } : null;
       return o;
     } catch (e) {
-      return { reply: (txt || '').replace(/[{}"]/g, '').slice(0, 300) || 'Sorry, could you say that again?', correction: null, mood: 'curious', end: false };
+      const m = (txt || '').match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+      const reply = m ? m[1].replace(/\\"/g, '"') : 'Sorry, I did not catch that. Could you say it again?';
+      return { reply, correction: null, mood: 'curious', end: false };
     }
   }
 
@@ -56,7 +58,7 @@
     const body = {
       systemInstruction: { parts: [{ text: system(scenario) }] },
       contents: history.slice(-20).map((h) => ({ role: h.role, parts: [{ text: h.text }] })),
-      generationConfig: { temperature: 0.8, maxOutputTokens: 1200, responseMimeType: 'application/json' },
+      generationConfig: { temperature: 0.8, maxOutputTokens: 4096, responseMimeType: 'application/json' },
     };
     const saved = LS('speakup.model');
     const list = [saved, ...MODELS].filter((m, i, a) => m && a.indexOf(m) === i);
