@@ -106,21 +106,22 @@
   const PRAISE_FR = ['Bravo !', 'Super !', 'Génial !', 'Trop fort !', 'Excellent !'];
   const norm = (t) => t.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim();
   function lev(a, b) { const m = a.length, n = b.length; const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
-  function heard(said, item) {
+  function heard(said, item, lenient) {
     const s = norm(said); if (!s) return false;
     const targets = [item.en, ...(item.alt || [])].map(norm);
     if (targets.some((t) => (' ' + s + ' ').includes(' ' + t + ' '))) return true;
     const sw = s.split(' '), tw = norm(item.en).split(' ');
     if (tw.length > 1) return tw.filter((w) => sw.includes(w)).length / tw.length >= 0.6;
     const t = tw[0];
-    return sw.some((w) => (t.length >= 4 ? lev(w, t) <= 1 : false));
+    return sw.some((w) => (t.length >= 4 ? lev(w, t) <= (lenient ? 2 : 1) : lenient && t.length === 3 && lev(w, t) <= 1));
   }
   const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
 
   async function startTheme(theme) {
     const k = kid(); if (!k) return;
-    const count = k.level === 1 ? 6 : 8;
-    const pool = theme.items.filter((it) => !it.lvl || it.lvl <= k.level);
+    const count = k.level === 1 ? 4 : 8;
+    let pool = theme.items.filter((it) => !it.lvl || it.lvl <= k.level);
+    if (k.level === 1 && !theme.bday) { const easy = pool.filter((it) => it.digit || (!/ /.test(it.en) && it.en.length <= 6)); if (easy.length >= 4) pool = easy; }
     const items = theme.bday || theme.id === 'numbers' ? pool.slice(0, theme.bday ? pool.length : (k.level === 1 ? 5 : 10)) : shuffle(pool).slice(0, count);
     S.kid = { theme, items, i: 0, phase: 'learn', tries: 0, earned: 0, good: 0, quiz: [], qi: 0, k };
     S.scen = { title: theme.title, icon: theme.pic }; S.running = true; S.paused = false; S.busy = false; S.expect = null; S.done = 0;
@@ -146,7 +147,7 @@
     const item = K.items[K.i]; K.tries = 0; card(item);
     $('#kNext').hidden = false; $('#you').textContent = '';
     const intro = again ? [] : [{ text: K.k.level === 1 || K.i < 2 ? 'Écoute :' : 'Et maintenant :', lang: 'fr' }];
-    await speakParts(intro.concat([{ text: item.en + '.', lang: 'en', rate: 0.75 }, { text: 'Ça veut dire : ' + item.fr.replace(/ \(.*\)$/, '') + '. À toi, répète !', lang: 'fr' }]), item.en + ' = ' + item.fr);
+    await speakParts(intro.concat([{ text: item.en + '.', lang: 'en', rate: K.k.level === 1 ? 0.65 : 0.8 }, { text: 'Ça veut dire : ' + item.fr.replace(/ \(.*\)$/, '') + '. À toi, répète !', lang: 'fr' }]), item.en + ' = ' + item.fr);
     listen();
   }
   async function nextItem() {
@@ -165,13 +166,13 @@
     const K = S.kid; if (!K) return;
     if (K.phase !== 'learn') return;
     const item = K.items[K.i];
-    if (heard(text, item)) {
+    if (heard(text, item, K.k.level === 1)) {
       K.good++; learned(item); Mascot.set('clap'); kgain(2); await wait(700);
       await speakParts([{ text: PRAISE_FR[Math.floor(Math.random() * PRAISE_FR.length)], lang: 'fr' }, { text: item.en + '!', lang: 'en', rate: 0.85 }]);
       await nextItem(); return;
     }
     K.tries++;
-    if (K.tries >= 2) { Mascot.set('thumbs'); await wait(500); await speakParts([{ text: 'Bien essayé ! On continue.', lang: 'fr' }]); await nextItem(); return; }
+    if (K.tries >= (K.k.level === 1 ? 1 : 2)) { Mascot.set('thumbs'); await wait(500); await speakParts([{ text: 'Bien essayé ! On continue.', lang: 'fr' }]); await nextItem(); return; }
     Mascot.set('oops'); await wait(500);
     await speakParts([{ text: 'Presque ! Écoute encore :', lang: 'fr' }, { text: item.en + '.', lang: 'en', rate: 0.68 }, { text: 'À toi !', lang: 'fr' }], item.en + ' = ' + item.fr);
   }
@@ -196,7 +197,7 @@
   async function askQuiz() {
     const K = S.kid; if (!K || !S.running) return;
     const item = K.quiz[K.qi];
-    const others = shuffle(K.items.filter((x) => x !== item)).slice(0, 2);
+    const others = shuffle(K.items.filter((x) => x !== item)).slice(0, K.k.level === 1 ? 1 : 2);
     K.locked = false; setChoices(item, shuffle([item, ...others]));
     const q = item.digit ? 'Where is ' + item.en.toLowerCase() + '?' : 'Where is the ' + item.en.toLowerCase() + '?';
     const help = K.k.level === 1 || K.qi < 2 ? [{ text: 'Où est ' + (item.digit ? 'le ' : '') + item.fr.replace(/ \(.*\)$/, '').toLowerCase() + ' ?', lang: 'fr' }] : [];
